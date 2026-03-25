@@ -13,7 +13,7 @@
 set -euo pipefail
 
 # ─── Config ───────────────────────────────────────────────────────────
-SERVICE_NAME="cli-runner"
+SERVICE_NAME="cli-runner-proxy"
 DEFAULT_HOST="127.0.0.1"
 DEFAULT_PORT="3456"
 # ──────────────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ Linux)
     info "Writing systemd user service → $UNIT_FILE"
     cat > "$UNIT_FILE" <<UNIT
 [Unit]
-Description=cli-runner API server
+Description=CLI Runner OpenAI-compatible Proxy
 After=network.target
 
 [Service]
@@ -135,7 +135,7 @@ UNIT
 # ───────────────────── macOS (launchd) ─────────────────────
 Darwin)
     PLIST_DIR="$HOME/Library/LaunchAgents"
-    PLIST_LABEL="com.cli-runner.server"
+    PLIST_LABEL="com.cli-runner-proxy"
     PLIST_FILE="$PLIST_DIR/$PLIST_LABEL.plist"
     LOG_DIR="$HOME/Library/Logs/cli-runner"
     mkdir -p "$PLIST_DIR" "$LOG_DIR"

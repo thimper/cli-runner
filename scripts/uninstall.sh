@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-SERVICE_NAME="cli-runner"
+SERVICE_NAME="cli-runner-proxy"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 VENV_DIR="$PROJECT_DIR/.venv"
@@ -44,7 +44,7 @@ Linux)
     ;;
 
 Darwin)
-    PLIST_LABEL="com.cli-runner.server"
+    PLIST_LABEL="com.cli-runner-proxy"
     PLIST_FILE="$HOME/Library/LaunchAgents/$PLIST_LABEL.plist"
     LOG_DIR="$HOME/Library/Logs/cli-runner"
     if [ -f "$PLIST_FILE" ]; then

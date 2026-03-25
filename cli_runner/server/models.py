@@ -77,6 +77,7 @@ class ChatCompletionResponse(BaseModel):
     model: str
     choices: list[Choice]
     usage: Usage = Field(default_factory=Usage)
+    session_id: str | None = None
 
 
 # ── Streaming chunk ─────────────────────────────────────────────────
@@ -99,6 +100,7 @@ class ChatCompletionChunk(BaseModel):
     created: int
     model: str
     choices: list[ChunkChoice]
+    session_id: str | None = None
 
 
 # ── Models list ─────────────────────────────────────────────────────

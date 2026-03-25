@@ -33,6 +33,8 @@ class ClaudeAdapter:
         ]
         if config.model:
             cmd.extend(["--model", config.model])
+        if config.session_name:
+            cmd.extend(["--name", config.session_name])
         cmd.extend(config.extra_args)
         if config.session_id:
             cmd.extend(["--resume", config.session_id])

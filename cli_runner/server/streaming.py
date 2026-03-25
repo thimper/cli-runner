@@ -6,7 +6,7 @@ import asyncio
 import logging
 import queue
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 logger = logging.getLogger("cli_runner.debug")
@@ -65,14 +65,18 @@ async def stream_chat_completion(
     config: CLIConfig,
     request_id: str,
     model_id: str,
+    *,
+    save_session: Callable[[str], None] | None = None,
 ) -> AsyncIterator[dict]:
     """Async generator yielding SSE event dicts for sse-starlette.
 
     Spawns CLIRunner in a background thread and bridges events through a
-    ``queue.Queue``.
+    ``queue.Queue``.  When *save_session* is provided it is called with the
+    CLI-returned ``session_id`` so the caller can persist it.
     """
     q: queue.Queue = queue.Queue()
     is_first = True
+    session_id: str | None = None
     loop = asyncio.get_running_loop()
 
     def callback(event_type: EventType, event: Any) -> None:  # noqa: ANN401
@@ -128,8 +132,9 @@ async def stream_chat_completion(
                 yield {"data": chunk.model_dump_json()}
 
             elif kind == "init":
-                # Session id captured; could be stored for reuse
-                pass
+                session_id = payload
+                if save_session and payload:
+                    save_session(payload)
 
             elif kind == "error":
                 logger.warning("STREAM error: %s", payload)
@@ -155,6 +160,7 @@ async def stream_chat_completion(
                     finish_reason="stop",
                 )
             ],
+            session_id=session_id,
         )
         yield {"data": final_chunk.model_dump_json()}
         yield {"data": "[DONE]"}
@@ -173,6 +179,8 @@ async def run_chat_completion(
     config: CLIConfig,
     request_id: str,
     model_id: str,
+    *,
+    save_session: Callable[[str], None] | None = None,
 ) -> ChatCompletionResponse:
     """Non-streaming: run CLIRunner and return a complete response."""
     q: queue.Queue = queue.Queue()
@@ -194,6 +202,9 @@ async def run_chat_completion(
         if kind == "init":
             session_id = payload
 
+    if save_session and session_id:
+        save_session(session_id)
+
     return ChatCompletionResponse(
         id=f"chatcmpl-{request_id}",
         created=int(time.time()),
@@ -204,4 +215,5 @@ async def run_chat_completion(
             )
         ],
         usage=Usage(),
+        session_id=session_id,
     )

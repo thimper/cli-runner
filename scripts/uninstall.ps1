@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$TaskName   = "cli-runner-server"
+$TaskName   = "cli-runner-proxy"
 $ProjectDir = (Resolve-Path "$PSScriptRoot\..").Path
 $VenvDir    = Join-Path $ProjectDir ".venv"
 

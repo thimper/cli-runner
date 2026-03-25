@@ -77,6 +77,7 @@ class CLIConfig:
     prompt: str
     cwd: str = field(default_factory=os.getcwd)
     session_id: str | None = None
+    session_name: str | None = None
     model: str | None = None
     extra_args: list[str] = field(default_factory=list)
     env: dict[str, str] | None = None
