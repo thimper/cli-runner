@@ -2,6 +2,76 @@
 
 通用 CLI 流式输出运行库。将 Claude、Codex、Gemini 三个 CLI 工具的共性逻辑（子进程管理、stderr 捕获、UTF-8 stdout 解析、超时看门狗、工具去重、文本累积）抽取为统一的适配器架构。
 
+## 安装
+
+### 前置要求
+
+- Python 3.10+
+- 已安装对应的 CLI 工具（[Claude CLI](https://docs.anthropic.com/en/docs/claude-code)、[Gemini CLI](https://github.com/google-gemini/gemini-cli) 等）
+
+### 一键安装（推荐）
+
+安装脚本会自动创建 venv、安装依赖，并注册为系统服务（开机/登录自启）。
+
+**Linux / macOS：**
+
+```bash
+git clone https://github.com/thimper/cli-runner.git
+cd cli-runner
+./scripts/install.sh
+```
+
+**Windows（PowerShell）：**
+
+```powershell
+git clone https://github.com/thimper/cli-runner.git
+cd cli-runner
+.\scripts\install.ps1
+```
+
+安装完成后，服务默认运行在 `http://127.0.0.1:3456`。
+
+### 安装选项
+
+```bash
+# 自定义监听地址和端口
+./scripts/install.sh --host=0.0.0.0 --port=8080
+
+# 仅安装依赖，不注册服务
+./scripts/install.sh --no-service
+```
+
+### 手动安装
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -e ".[server]"
+
+# 手动启动
+python -m cli_runner.server --host 127.0.0.1 --port 3456
+```
+
+### 服务管理
+
+| 平台 | 服务方式 | 常用命令 |
+|---|---|---|
+| Linux | systemd user service | `systemctl --user status cli-runner` |
+| macOS | launchd LaunchAgent | `launchctl print gui/$(id -u)/com.cli-runner.server` |
+| Windows | Task Scheduler | `Get-ScheduledTask -TaskName cli-runner-server` |
+
+### 卸载
+
+```bash
+# Linux / macOS
+./scripts/uninstall.sh          # 移除服务
+./scripts/uninstall.sh --purge  # 同时删除 .venv
+
+# Windows
+.\scripts\uninstall.ps1
+.\scripts\uninstall.ps1 -Purge
+```
+
 ## 快速开始
 
 ```python
