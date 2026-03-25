@@ -107,6 +107,10 @@ class CLIRunner:
             self._subprocess.wait()
 
         except Exception as e:
+            import logging
+            logging.getLogger(__name__).exception(
+                "[%s] CLIRunner error: %s", self.adapter.name, e
+            )
             from .types import ErrorEvent
             self.callback(EventType.ERROR, ErrorEvent(message=str(e)))
         finally:

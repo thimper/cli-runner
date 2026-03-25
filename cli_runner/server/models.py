@@ -12,7 +12,30 @@ from pydantic import BaseModel, Field
 
 class ChatMessage(BaseModel):
     role: str  # "system" | "user" | "assistant"
-    content: str
+    content: Any = ""
+
+    def text_content(self) -> str:
+        """Extract plain text from content (string, array of parts, or other).
+
+        Follows openclaw's approach: accept unknown content and extract text
+        at runtime, supporting OpenAI content part types (text, input_text).
+        """
+        if isinstance(self.content, str):
+            return self.content
+        if isinstance(self.content, list):
+            parts: list[str] = []
+            for part in self.content:
+                if not isinstance(part, dict):
+                    continue
+                ptype = part.get("type", "")
+                text = part.get("text")
+                input_text = part.get("input_text")
+                if ptype in ("text", "input_text") and isinstance(text, str):
+                    parts.append(text)
+                elif isinstance(input_text, str):
+                    parts.append(input_text)
+            return "\n".join(parts)
+        return ""
 
 
 class ChatCompletionRequest(BaseModel):

@@ -1,6 +1,6 @@
 # cli-runner Server API 文档
 
-cli-runner Server 提供 OpenAI 兼容的 HTTP API，将请求路由到本地 Claude CLI 执行。支持流式 (SSE) 和非流式两种响应模式。
+cli-runner Server 提供 OpenAI 兼容的 HTTP API，将请求自动路由到本地 Claude CLI 或 Gemini CLI 执行。支持流式 (SSE) 和非流式两种响应模式。
 
 ## 快速开始
 
@@ -59,7 +59,7 @@ curl http://127.0.0.1:3456/health
 
 ### `GET /v1/models`
 
-返回可用模型列表，格式与 OpenAI `/v1/models` 一致。
+返回可用模型列表，格式与 OpenAI `/v1/models` 一致。包含 Anthropic (Claude) 和 Google (Gemini) 模型。
 
 **响应示例：**
 
@@ -67,24 +67,13 @@ curl http://127.0.0.1:3456/health
 {
   "object": "list",
   "data": [
-    {
-      "id": "claude-opus-4",
-      "object": "model",
-      "created": 0,
-      "owned_by": "anthropic"
-    },
-    {
-      "id": "claude-sonnet-4",
-      "object": "model",
-      "created": 0,
-      "owned_by": "anthropic"
-    },
-    {
-      "id": "claude-haiku-4",
-      "object": "model",
-      "created": 0,
-      "owned_by": "anthropic"
-    }
+    { "id": "claude-opus-4-6", "object": "model", "created": 0, "owned_by": "anthropic" },
+    { "id": "claude-sonnet-4-6", "object": "model", "created": 0, "owned_by": "anthropic" },
+    { "id": "claude-haiku-4-5", "object": "model", "created": 0, "owned_by": "anthropic" },
+    { "id": "gemini-3.1-pro", "object": "model", "created": 0, "owned_by": "google" },
+    { "id": "gemini-3-flash", "object": "model", "created": 0, "owned_by": "google" },
+    { "id": "gemini-2.5-pro", "object": "model", "created": 0, "owned_by": "google" },
+    { "id": "gemini-2.5-flash", "object": "model", "created": 0, "owned_by": "google" }
   ]
 }
 ```
@@ -134,17 +123,22 @@ curl http://127.0.0.1:3456/v1/models
 
 #### 模型名称
 
-支持以下格式，均路由到对应的 Claude CLI 模型：
+系统根据 `model` 参数自动选择本地 CLI 工具（`claude` 或 `gemini`）：
 
-| 输入值 | 路由到 |
-|--------|--------|
-| `claude-opus-4` | `claude --model opus` |
-| `claude-sonnet-4` | `claude --model sonnet` |
-| `claude-haiku-4` | `claude --model haiku` |
-| `opus` | `claude --model opus` |
-| `sonnet` | `claude --model sonnet` |
-| `haiku` | `claude --model haiku` |
-| `claude-code-cli/claude-sonnet-4` | `claude --model sonnet` |
+| 输入值 | 路由到 | 备注 |
+|--------|--------|------|
+| `claude-opus-4-6` | `claude --model opus` | |
+| `claude-sonnet-4-6` | `claude --model sonnet` | |
+| `claude-haiku-4-5` | `claude --model haiku` | |
+| `gemini-3.1-pro` | `gemini --model 3.1-pro` | |
+| `gemini-3-flash` | `gemini --model 3-flash` | |
+| `gemini-2.5-pro` | `gemini --model 2.5-pro` | |
+| `gemini-2.5-flash` | `gemini --model 2.5-flash` | |
+| `opus` | `claude --model opus` | 别名 |
+| `sonnet` | `claude --model sonnet` | 别名 |
+| `haiku` | `claude --model haiku` | 别名 |
+| `claude-code-cli/claude-sonnet-4-6` | `claude --model sonnet` | 带前缀格式 |
+| `gemini-cli/gemini-3.1-pro` | `gemini --model 3.1-pro` | 带前缀格式 |
 
 #### 非流式响应
 
@@ -349,7 +343,8 @@ FastAPI Server (:3456)
        ▼
   CLIRunner (线程池)
        │
-       ├─ ClaudeAdapter    构建 claude CLI 命令
+       ├─ ClaudeAdapter    (owned_by == 'anthropic') 构建 claude 命令
+       ├─ GeminiAdapter    (owned_by == 'google') 构建 gemini 命令
        ├─ SubprocessRunner  执行子进程
        └─ callback → Queue → async generator → SSE
 ```

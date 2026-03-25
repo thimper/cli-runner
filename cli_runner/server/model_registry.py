@@ -23,6 +23,18 @@ MODEL_REGISTRY: dict[str, ModelDef] = {
     "claude-haiku-4-5": ModelDef(
         "claude-haiku-4-5", "Claude Haiku 4.5", "anthropic", "haiku"
     ),
+    "gemini-3.1-pro": ModelDef(
+        "gemini-3.1-pro", "Gemini 3.1 Pro", "google", "3.1-pro"
+    ),
+    "gemini-3-flash": ModelDef(
+        "gemini-3-flash", "Gemini 3 Flash", "google", "3-flash"
+    ),
+    "gemini-2.5-pro": ModelDef(
+        "gemini-2.5-pro", "Gemini 2.5 Pro", "google", "2.5-pro"
+    ),
+    "gemini-2.5-flash": ModelDef(
+        "gemini-2.5-flash", "Gemini 2.5 Flash", "google", "2.5-flash"
+    ),
 }
 
 MODEL_ALIASES: dict[str, str] = {
@@ -47,10 +59,11 @@ def resolve_model(model: str) -> ModelDef | None:
         return MODEL_REGISTRY[MODEL_ALIASES[model]]
 
     # Strip provider prefix
-    stripped = model.removeprefix("claude-code-cli/")
-    if stripped in MODEL_REGISTRY:
-        return MODEL_REGISTRY[stripped]
-    if stripped in MODEL_ALIASES:
-        return MODEL_REGISTRY[MODEL_ALIASES[stripped]]
+    if "/" in model:
+        stripped = model.split("/", 1)[1]
+        if stripped in MODEL_REGISTRY:
+            return MODEL_REGISTRY[stripped]
+        if stripped in MODEL_ALIASES:
+            return MODEL_REGISTRY[MODEL_ALIASES[stripped]]
 
     return None

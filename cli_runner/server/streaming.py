@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import queue
 import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+logger = logging.getLogger("cli_runner.debug")
+
 from cli_runner import (
     CLIConfig,
     CLIRunner,
     ClaudeAdapter,
+    GeminiAdapter,
     EventType,
     TextEvent,
     InitEvent,
@@ -27,8 +31,18 @@ from .models import (
     DeltaContent,
     Usage,
 )
+from .model_registry import resolve_model
 
 _SENTINEL = object()
+
+
+def _get_adapter(model_id: str):  # noqa: ANN202
+    mdef = resolve_model(model_id)
+    if not mdef:
+        raise ValueError(f"Unknown model: {model_id}")
+    if mdef.owned_by == "google":
+        return GeminiAdapter()
+    return ClaudeAdapter()
 
 
 def _run_sync(
@@ -41,6 +55,7 @@ def _run_sync(
         done = runner.run(config)
         q.put(("done", done))
     except Exception as exc:
+        logger.warning("RUN exception: %s", exc)
         q.put(("error", exc))
     finally:
         q.put(_SENTINEL)
@@ -61,12 +76,15 @@ async def stream_chat_completion(
     loop = asyncio.get_running_loop()
 
     def callback(event_type: EventType, event: Any) -> None:  # noqa: ANN401
-        if event_type == EventType.TEXT and isinstance(event, TextEvent):
+        if event_type == EventType.ERROR:
+            logger.warning("ERROR message=%s raw=%s", getattr(event, 'message', '?'), str(getattr(event, 'raw', {}))[:500])
+            q.put(("error", getattr(event, "message", str(event))))
+        elif event_type == EventType.TEXT and isinstance(event, TextEvent):
             q.put(("text", event.text))
         elif event_type == EventType.INIT and isinstance(event, InitEvent):
             q.put(("init", event.session_id))
 
-    adapter = ClaudeAdapter()
+    adapter = _get_adapter(model_id)
     runner = CLIRunner(adapter=adapter, callback=callback)
 
     # Launch synchronous run in a thread
@@ -114,8 +132,17 @@ async def stream_chat_completion(
                 pass
 
             elif kind == "error":
-                # Forward error as a chunk with empty content
+                logger.warning("STREAM error: %s", payload)
                 break
+
+            elif kind == "done":
+                done_evt = payload
+                if done_evt.accumulated_text == "" and not done_evt.cancelled:
+                    logger.warning(
+                        "STREAM empty response: exit=%s timed_out=%s stderr=%s",
+                        done_evt.exit_code, done_evt.timed_out,
+                        done_evt.stderr_lines[-3:] if done_evt.stderr_lines else [],
+                    )
 
         # Final chunk with finish_reason
         final_chunk = ChatCompletionChunk(
@@ -156,7 +183,7 @@ async def run_chat_completion(
         if event_type == EventType.INIT and isinstance(event, InitEvent):
             q.put(("init", event.session_id))
 
-    adapter = ClaudeAdapter()
+    adapter = _get_adapter(model_id)
     runner = CLIRunner(adapter=adapter, callback=callback)
 
     done: DoneEvent = await loop.run_in_executor(None, runner.run, config)

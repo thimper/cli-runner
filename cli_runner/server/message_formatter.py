@@ -15,14 +15,17 @@ def messages_to_prompt(messages: list[ChatMessage]) -> str:
     parts: list[str] = []
 
     for msg in messages:
+        text = msg.text_content()
         if msg.role == "system":
-            parts.append(f"<system>\n{msg.content}\n</system>\n")
+            parts.append(f"<system>\n{text}\n</system>\n")
         elif msg.role == "assistant":
             parts.append(
-                f"<previous_response>\n{msg.content}\n</previous_response>\n"
+                f"<previous_response>\n{text}\n</previous_response>\n"
             )
         else:
             # user (and any unknown role)
-            parts.append(msg.content)
+            parts.append(text)
 
-    return "\n".join(parts).strip()
+    result = "\n".join(parts).strip()
+    # Remove null bytes that would cause subprocess.Popen to fail
+    return result.replace("\x00", "")

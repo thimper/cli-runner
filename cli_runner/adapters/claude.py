@@ -24,7 +24,13 @@ class ClaudeAdapter:
     name = "Claude"
 
     def build_command(self, config: CLIConfig) -> list[str]:
-        cmd = ["claude", "-p", "--verbose", "--output-format", "stream-json"]
+        cmd = [
+            "claude",
+            "-p",
+            "--verbose",
+            "--output-format", "stream-json",
+            "--dangerously-skip-permissions",
+        ]
         if config.model:
             cmd.extend(["--model", config.model])
         cmd.extend(config.extra_args)
