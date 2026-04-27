@@ -20,8 +20,12 @@ class SubprocessRunner:
         self._label: str = "CLI"
 
     def start(self, cmd: list[str], cwd: str, label: str = "CLI",
-              env: dict[str, str] | None = None) -> subprocess.Popen:
-        """Spawn the subprocess with stdout/stderr pipes and start stderr drain."""
+              env: dict[str, str] | None = None,
+              stdin_data: str | None = None) -> subprocess.Popen:
+        """Spawn the subprocess with stdout/stderr pipes and start stderr drain.
+
+        If stdin_data is provided, opens stdin=PIPE and writes it in a background
+        thread (avoids blocking when data is larger than the pipe buffer)."""
         self._label = label
         popen_env = None
         if env:
@@ -29,6 +33,7 @@ class SubprocessRunner:
 
         self.process = subprocess.Popen(
             cmd,
+            stdin=subprocess.PIPE if stdin_data is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=cwd,
@@ -36,10 +41,32 @@ class SubprocessRunner:
             env=popen_env,
         )
 
+        if stdin_data is not None:
+            threading.Thread(
+                target=self._write_stdin,
+                args=(stdin_data,),
+                daemon=True,
+            ).start()
+
         self.stderr_lines = []
         self._stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
         self._stderr_thread.start()
         return self.process
+
+    def _write_stdin(self, data: str) -> None:
+        """Write data to child stdin and close. Runs in a thread to avoid
+        blocking on large prompts (pipe buffer is typically 64KiB)."""
+        if self.process is None or self.process.stdin is None:
+            return
+        try:
+            self.process.stdin.write(data.encode("utf-8"))
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            try:
+                self.process.stdin.close()
+            except Exception:
+                pass
 
     def _drain_stderr(self) -> None:
         """Read stderr in background so pipe doesn't block and errors are captured."""

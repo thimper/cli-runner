@@ -63,7 +63,14 @@ class CLIRunner:
         )
 
         try:
-            self._subprocess.start(cmd, config.cwd, label=self.adapter.name, env=config.env)
+            stdin_data = None
+            get_stdin = getattr(self.adapter, "get_stdin_data", None)
+            if callable(get_stdin):
+                stdin_data = get_stdin(config)
+            self._subprocess.start(
+                cmd, config.cwd, label=self.adapter.name, env=config.env,
+                stdin_data=stdin_data,
+            )
             self._watchdog.start()
 
             for raw_line in self._subprocess.stdout_lines():

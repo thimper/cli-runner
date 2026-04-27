@@ -11,10 +11,13 @@ from typing import Any
 
 logger = logging.getLogger("cli_runner.debug")
 
+from fastapi import HTTPException
+
 from cli_runner import (
     CLIConfig,
     CLIRunner,
     ClaudeAdapter,
+    ErrorEvent,
     GeminiAdapter,
     EventType,
     TextEvent,
@@ -186,10 +189,16 @@ async def run_chat_completion(
     q: queue.Queue = queue.Queue()
     loop = asyncio.get_running_loop()
     session_id: str | None = None
+    error_message: str | None = None
 
     def callback(event_type: EventType, event: Any) -> None:  # noqa: ANN401
+        nonlocal error_message
         if event_type == EventType.INIT and isinstance(event, InitEvent):
             q.put(("init", event.session_id))
+        elif event_type == EventType.ERROR and isinstance(event, ErrorEvent):
+            # Keep the first error — it's usually the most informative
+            if error_message is None:
+                error_message = event.message
 
     adapter = _get_adapter(model_id)
     runner = CLIRunner(adapter=adapter, callback=callback)
@@ -204,6 +213,23 @@ async def run_chat_completion(
 
     if save_session and session_id:
         save_session(session_id)
+
+    # Surface spawn/runtime failures as HTTP 500 instead of returning an empty
+    # 200 OK body. Without this, PATH-class bugs (e.g. systemd unit missing
+    # ~/.local/bin, so `claude` isn't found) silently produce empty replies
+    # that clients like WeChat render as "no response."
+    spawn_failed = done.accumulated_text == "" and not done.cancelled and (
+        (done.exit_code is not None and done.exit_code != 0) or done.stderr_lines
+    )
+    if error_message or spawn_failed:
+        stderr_tail = " | ".join(done.stderr_lines[-3:]) if done.stderr_lines else ""
+        detail = error_message or "CLI produced no output"
+        if done.exit_code is not None:
+            detail = f"{detail} (exit={done.exit_code})"
+        if stderr_tail:
+            detail = f"{detail} stderr: {stderr_tail}"
+        logger.warning("run_chat_completion failed: %s", detail)
+        raise HTTPException(status_code=500, detail=detail)
 
     return ChatCompletionResponse(
         id=f"chatcmpl-{request_id}",

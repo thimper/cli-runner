@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 import uuid
 
@@ -16,6 +17,12 @@ from cli_runner import CLIConfig
 _DEFAULT_CWD = os.path.join(os.path.expanduser("~"), ".cli-runner")
 os.makedirs(_DEFAULT_CWD, exist_ok=True)
 _CLI_CWD = os.environ.get("CLI_RUNNER_CWD", _DEFAULT_CWD)
+
+# Per-request image drop dir; CLI reads files via @path refs in the prompt.
+_IMAGE_ROOT = os.environ.get(
+    "CLI_RUNNER_IMAGE_DIR",
+    os.path.join(tempfile.gettempdir(), "cli-runner-images"),
+)
 
 from .message_formatter import messages_to_prompt
 from .model_registry import MODEL_REGISTRY, resolve_model
@@ -58,8 +65,9 @@ async def chat_completions(req: ChatCompletionRequest):  # noqa: ANN201
             f"Available: {', '.join(MODEL_REGISTRY)}",
         )
 
-    prompt = messages_to_prompt(req.messages)
     request_id = uuid.uuid4().hex[:24]
+    image_dir = os.path.join(_IMAGE_ROOT, request_id)
+    prompt = messages_to_prompt(req.messages, image_dir=image_dir)
 
     # Session lookup
     session_id: str | None = None

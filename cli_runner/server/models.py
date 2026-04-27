@@ -37,6 +37,44 @@ class ChatMessage(BaseModel):
             return "\n".join(parts)
         return ""
 
+    def image_urls(self) -> list[str]:
+        """Extract image URLs from OpenAI-style multimodal content parts.
+
+        Recognizes:
+          - {"type": "image_url", "image_url": {"url": "data:..."}} (OpenAI chat)
+          - {"type": "image_url", "image_url": "data:..."} (shorthand)
+          - {"type": "input_image", "image_url": "..."} (OpenAI Responses)
+          - {"type": "image", "source": {"data": "...", "media_type": "..."}}
+            or {"type": "image", "source": {"url": "..."}} (Anthropic-ish)
+        """
+        if not isinstance(self.content, list):
+            return []
+        urls: list[str] = []
+        for part in self.content:
+            if not isinstance(part, dict):
+                continue
+            ptype = part.get("type", "")
+            if ptype in ("image_url", "input_image"):
+                iu = part.get("image_url")
+                if isinstance(iu, dict):
+                    url = iu.get("url")
+                    if isinstance(url, str) and url:
+                        urls.append(url)
+                elif isinstance(iu, str) and iu:
+                    urls.append(iu)
+            elif ptype == "image":
+                src = part.get("source")
+                if isinstance(src, dict):
+                    url = src.get("url")
+                    if isinstance(url, str) and url:
+                        urls.append(url)
+                        continue
+                    data = src.get("data")
+                    media = src.get("media_type") or "image/png"
+                    if isinstance(data, str) and data:
+                        urls.append(f"data:{media};base64,{data}")
+        return urls
+
 
 class ChatCompletionRequest(BaseModel):
     model: str

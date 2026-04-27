@@ -38,9 +38,11 @@ class ClaudeAdapter:
         cmd.extend(config.extra_args)
         if config.session_id:
             cmd.extend(["--resume", config.session_id])
-        cmd.append("--")
-        cmd.append(config.prompt)
         return cmd
+
+    def get_stdin_data(self, config: CLIConfig) -> str | None:
+        # Pass prompt via stdin to bypass Linux MAX_ARG_STRLEN (128KiB per argv entry).
+        return config.prompt
 
     def parse_line(self, line: str) -> Iterator[tuple[EventType, CLIEvent]]:
         try:
