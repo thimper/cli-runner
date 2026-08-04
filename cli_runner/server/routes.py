@@ -7,7 +7,7 @@ import tempfile
 import time
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
@@ -58,12 +58,6 @@ async def list_models() -> ModelList:
 @router.post("/v1/chat/completions")
 async def chat_completions(req: ChatCompletionRequest):  # noqa: ANN201
     model_def = resolve_model(req.model)
-    if model_def is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown model: {req.model}. "
-            f"Available: {', '.join(MODEL_REGISTRY)}",
-        )
 
     request_id = uuid.uuid4().hex[:24]
     image_dir = os.path.join(_IMAGE_ROOT, request_id)

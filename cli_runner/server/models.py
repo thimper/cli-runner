@@ -77,7 +77,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatCompletionRequest(BaseModel):
-    model: str
+    model: str = "claude-fable-5"
     messages: list[ChatMessage]
     stream: bool = False
     temperature: float | None = None

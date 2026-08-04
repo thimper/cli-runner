@@ -14,6 +14,16 @@ class ModelDef:
 
 
 MODEL_REGISTRY: dict[str, ModelDef] = {
+    # Empty cli_model -> no --model flag, Claude CLI picks its own default
+    "default": ModelDef(
+        "default", "Claude Code Default", "anthropic", ""
+    ),
+    "claude-fable-5": ModelDef(
+        "claude-fable-5", "Claude Fable 5", "anthropic", "claude-fable-5"
+    ),
+    "claude-opus-4-8": ModelDef(
+        "claude-opus-4-8", "Claude Opus 4.8", "anthropic", "claude-opus-4-8"
+    ),
     "claude-opus-4-6": ModelDef(
         "claude-opus-4-6", "Claude Opus 4.6", "anthropic", "opus"
     ),
@@ -38,17 +48,21 @@ MODEL_REGISTRY: dict[str, ModelDef] = {
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    "fable": "claude-fable-5",
     "opus": "claude-opus-4-6",
     "sonnet": "claude-sonnet-4-6",
     "haiku": "claude-haiku-4-5",
 }
 
 
-def resolve_model(model: str) -> ModelDef | None:
+def resolve_model(model: str) -> ModelDef:
     """Resolve a model string to a ModelDef.
 
     Accepts canonical ids ("claude-sonnet-4"), aliases ("sonnet"),
     or provider-prefixed ids ("claude-code-cli/claude-sonnet-4").
+    Unregistered "claude-*" / "gemini-*" ids pass through to the CLI
+    unchanged; anything else runs the Claude CLI without a --model
+    flag so the CLI picks its own default.
     """
     # Direct lookup
     if model in MODEL_REGISTRY:
@@ -66,4 +80,14 @@ def resolve_model(model: str) -> ModelDef | None:
         if stripped in MODEL_ALIASES:
             return MODEL_REGISTRY[MODEL_ALIASES[stripped]]
 
-    return None
+    # Passthrough fallback for unregistered ids
+    candidate = model.split("/", 1)[1] if "/" in model else model
+    if candidate.startswith("claude-"):
+        return ModelDef(candidate, candidate, "anthropic", candidate)
+    if candidate.startswith("gemini-"):
+        return ModelDef(
+            candidate, candidate, "google", candidate.removeprefix("gemini-")
+        )
+
+    # Anything else: run the Claude CLI with its own default model
+    return ModelDef(model, model, "anthropic", "")

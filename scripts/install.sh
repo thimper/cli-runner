@@ -85,7 +85,42 @@ if $NO_SERVICE; then
     exit 0
 fi
 
-# ─── 3. Register as auto-start service ───────────────────────────────
+# ─── 3. Build runtime PATH for the service ──────────────────────────
+# Capture the installer's current PATH (which sees the user's tools like
+# claude / codex / gemini wherever they live — ~/.local/bin, nvm, homebrew,
+# pyenv, etc.) and prepend the venv. systemd / launchd otherwise start with
+# a minimal PATH that won't find these binaries.
+RUNTIME_PATH=""
+_seen=":"
+for p in "$VENV_DIR/bin" $(echo "$PATH" | tr ':' ' ') /usr/local/bin /usr/bin /bin; do
+    [ -z "$p" ] && continue
+    case "$_seen" in
+        *":$p:"*) ;;
+        *)
+            _seen="$_seen$p:"
+            if [ -z "$RUNTIME_PATH" ]; then
+                RUNTIME_PATH="$p"
+            else
+                RUNTIME_PATH="$RUNTIME_PATH:$p"
+            fi
+            ;;
+    esac
+done
+info "Service PATH: $RUNTIME_PATH"
+
+# Probe for the CLI backends so the user knows up-front if any are missing.
+_missing=""
+for tool in claude codex gemini; do
+    if ! PATH="$RUNTIME_PATH" command -v "$tool" >/dev/null 2>&1; then
+        _missing="$_missing $tool"
+    fi
+done
+if [ -n "$_missing" ]; then
+    echo "[WARN]  CLI backend(s) not found on service PATH:$_missing"
+    echo "        cli-runner will return errors for those models until you install them"
+    echo "        and re-run this script (or restart the service)."
+fi
+
 OS="$(uname -s)"
 
 case "$OS" in
@@ -111,7 +146,7 @@ WorkingDirectory=$PROJECT_DIR
 ExecStart=$VENV_DIR/bin/python -m cli_runner.server --host $HOST --port $PORT
 Restart=on-failure
 RestartSec=5
-Environment=PATH=$VENV_DIR/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=$RUNTIME_PATH
 
 [Install]
 WantedBy=default.target
@@ -175,7 +210,7 @@ Darwin)
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>$VENV_DIR/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <string>$RUNTIME_PATH</string>
     </dict>
 </dict>
 </plist>

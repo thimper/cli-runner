@@ -41,8 +41,6 @@ _SENTINEL = object()
 
 def _get_adapter(model_id: str):  # noqa: ANN202
     mdef = resolve_model(model_id)
-    if not mdef:
-        raise ValueError(f"Unknown model: {model_id}")
     if mdef.owned_by == "google":
         return GeminiAdapter()
     return ClaudeAdapter()
