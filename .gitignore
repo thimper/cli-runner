@@ -7,3 +7,10 @@ build/
 *.egg
 .venv/
 .env
+
+# Captured audio (raw PCM dumps from companion runs)
+*.pcm
+*.pcm.*
+
+# OS
+.DS_Store
