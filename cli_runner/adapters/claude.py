@@ -29,15 +29,28 @@ class ClaudeAdapter:
             "-p",
             "--verbose",
             "--output-format", "stream-json",
-            "--dangerously-skip-permissions",
         ]
+
+        # A whitelist and a blanket skip are mutually exclusive: passing both
+        # would make the whitelist decorative, since the skip already approves
+        # everything. Callers wanting a bounded set of tools set allowed_tools;
+        # everyone else keeps the previous behaviour.
+        if config.allowed_tools:
+            cmd.extend(["--allowedTools", config.allowed_tools])
+        else:
+            cmd.append("--dangerously-skip-permissions")
+
         if config.model:
             cmd.extend(["--model", config.model])
         if config.session_name:
             cmd.extend(["--name", config.session_name])
         cmd.extend(config.extra_args)
+
+        # An explicit id beats "whatever ran last here".
         if config.session_id:
             cmd.extend(["--resume", config.session_id])
+        elif config.continue_session:
+            cmd.append("--continue")
         return cmd
 
     def get_stdin_data(self, config: CLIConfig) -> str | None:

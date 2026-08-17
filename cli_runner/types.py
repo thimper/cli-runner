@@ -84,3 +84,13 @@ class CLIConfig:
     startup_timeout: float = 90.0
     stale_timeout: float = 300.0
     large_line_threshold: int = 50_000
+
+    # Comma-separated tool whitelist. When set, the adapter pre-approves only
+    # these tools instead of bypassing permission checks wholesale — the
+    # difference between "may edit files and run commands" and "may do
+    # anything". Leave None to keep the blanket-skip default.
+    allowed_tools: str | None = None
+
+    # Resume the most recent session in cwd rather than a specific id. Ignored
+    # when session_id is set, since an explicit id is the stronger statement.
+    continue_session: bool = False

@@ -20,8 +20,39 @@ class TestBuildCommand:
         assert "-p" in cmd
         assert "--output-format" in cmd
         assert "stream-json" in cmd
-        assert cmd[-1] == "hello world"
-        assert "--" in cmd
+        # The prompt travels over stdin, never argv: argv entries are size
+        # capped (128KiB each on Linux) and prompts are not.
+        assert "hello world" not in cmd
+        assert adapter.get_stdin_data(config) == "hello world"
+
+    def test_blanket_skip_is_the_default(self, adapter):
+        cmd = adapter.build_command(CLIConfig(prompt="hi", cwd="/tmp"))
+        assert "--dangerously-skip-permissions" in cmd
+        assert "--allowedTools" not in cmd
+
+    def test_allowed_tools_replaces_blanket_skip(self, adapter):
+        config = CLIConfig(prompt="hi", cwd="/tmp", allowed_tools="Read,Edit,Bash")
+        cmd = adapter.build_command(config)
+        idx = cmd.index("--allowedTools")
+        assert cmd[idx + 1] == "Read,Edit,Bash"
+        # Keeping the skip would silently widen the whitelist to everything.
+        assert "--dangerously-skip-permissions" not in cmd
+
+    def test_continue_session(self, adapter):
+        cmd = adapter.build_command(
+            CLIConfig(prompt="hi", cwd="/tmp", continue_session=True)
+        )
+        assert "--continue" in cmd
+        assert "--resume" not in cmd
+
+    def test_session_id_wins_over_continue(self, adapter):
+        config = CLIConfig(
+            prompt="hi", cwd="/tmp", session_id="s-1", continue_session=True
+        )
+        cmd = adapter.build_command(config)
+        idx = cmd.index("--resume")
+        assert cmd[idx + 1] == "s-1"
+        assert "--continue" not in cmd
 
     def test_with_model(self, adapter):
         config = CLIConfig(prompt="hi", cwd="/tmp", model="opus")
