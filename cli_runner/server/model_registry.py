@@ -14,9 +14,9 @@ class ModelDef:
 
 
 MODEL_REGISTRY: dict[str, ModelDef] = {
-    # Empty cli_model -> no --model flag, Claude CLI picks its own default
+    # Empty cli_model -> no --model flag, selected CLI picks its own default.
     "default": ModelDef(
-        "default", "Claude Code Default", "anthropic", ""
+        "default", "Codex Default", "openai", ""
     ),
     "claude-fable-5": ModelDef(
         "claude-fable-5", "Claude Fable 5", "anthropic", "claude-fable-5"
@@ -33,6 +33,15 @@ MODEL_REGISTRY: dict[str, ModelDef] = {
     "claude-haiku-4-5": ModelDef(
         "claude-haiku-4-5", "Claude Haiku 4.5", "anthropic", "haiku"
     ),
+    "claude-opus": ModelDef(
+        "claude-opus", "Claude Opus", "anthropic", "opus"
+    ),
+    "claude-sonnet": ModelDef(
+        "claude-sonnet", "Claude Sonnet", "anthropic", "sonnet"
+    ),
+    "claude-haiku": ModelDef(
+        "claude-haiku", "Claude Haiku", "anthropic", "haiku"
+    ),
     "gemini-3.1-pro": ModelDef(
         "gemini-3.1-pro", "Gemini 3.1 Pro", "google", "3.1-pro"
     ),
@@ -45,13 +54,16 @@ MODEL_REGISTRY: dict[str, ModelDef] = {
     "gemini-2.5-flash": ModelDef(
         "gemini-2.5-flash", "Gemini 2.5 Flash", "google", "2.5-flash"
     ),
+    "codex": ModelDef(
+        "codex", "Codex Default", "openai", ""
+    ),
 }
 
 MODEL_ALIASES: dict[str, str] = {
     "fable": "claude-fable-5",
-    "opus": "claude-opus-4-6",
-    "sonnet": "claude-sonnet-4-6",
-    "haiku": "claude-haiku-4-5",
+    "opus": "claude-opus",
+    "sonnet": "claude-sonnet",
+    "haiku": "claude-haiku",
 }
 
 
@@ -60,9 +72,9 @@ def resolve_model(model: str) -> ModelDef:
 
     Accepts canonical ids ("claude-sonnet-4"), aliases ("sonnet"),
     or provider-prefixed ids ("claude-code-cli/claude-sonnet-4").
-    Unregistered "claude-*" / "gemini-*" ids pass through to the CLI
-    unchanged; anything else runs the Claude CLI without a --model
-    flag so the CLI picks its own default.
+    Unregistered "claude-*" / "gemini-*" / "codex-*" / "gpt-*" ids pass through
+    to the matching CLI. Other unqualified ids still fall back to the Claude CLI
+    default for backward compatibility.
     """
     # Direct lookup
     if model in MODEL_REGISTRY:
@@ -74,11 +86,13 @@ def resolve_model(model: str) -> ModelDef:
 
     # Strip provider prefix
     if "/" in model:
-        stripped = model.split("/", 1)[1]
+        provider, stripped = model.split("/", 1)
         if stripped in MODEL_REGISTRY:
             return MODEL_REGISTRY[stripped]
         if stripped in MODEL_ALIASES:
             return MODEL_REGISTRY[MODEL_ALIASES[stripped]]
+        if provider in ("codex", "codex-cli", "openai"):
+            return ModelDef(stripped, stripped, "openai", stripped)
 
     # Passthrough fallback for unregistered ids
     candidate = model.split("/", 1)[1] if "/" in model else model
@@ -88,6 +102,13 @@ def resolve_model(model: str) -> ModelDef:
         return ModelDef(
             candidate, candidate, "google", candidate.removeprefix("gemini-")
         )
+    if candidate.startswith("gpt-"):
+        return ModelDef(candidate, candidate, "openai", candidate)
+    if candidate.startswith("codex-"):
+        return ModelDef(
+            candidate, candidate, "openai", candidate.removeprefix("codex-")
+        )
 
-    # Anything else: run the Claude CLI with its own default model
+    # Backward compatibility: historical behavior sent unqualified unknown ids
+    # through the Claude CLI default rather than raising.
     return ModelDef(model, model, "anthropic", "")
