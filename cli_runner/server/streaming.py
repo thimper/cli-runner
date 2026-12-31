@@ -17,6 +17,7 @@ from cli_runner import (
     CLIConfig,
     CLIRunner,
     ClaudeAdapter,
+    CodexAdapter,
     ErrorEvent,
     GeminiAdapter,
     EventType,
@@ -43,6 +44,8 @@ def _get_adapter(model_id: str):  # noqa: ANN202
     mdef = resolve_model(model_id)
     if mdef.owned_by == "google":
         return GeminiAdapter()
+    if mdef.owned_by == "openai":
+        return CodexAdapter()
     return ClaudeAdapter()
 
 
@@ -77,6 +80,7 @@ async def stream_chat_completion(
     """
     q: queue.Queue = queue.Queue()
     is_first = True
+    succeeded = False
     session_id: str | None = None
     loop = asyncio.get_running_loop()
 
@@ -143,6 +147,8 @@ async def stream_chat_completion(
 
             elif kind == "done":
                 done_evt = payload
+                succeeded = (not done_evt.cancelled and not done_evt.timed_out
+                             and done_evt.exit_code == 0 and bool(done_evt.accumulated_text))
                 if done_evt.accumulated_text == "" and not done_evt.cancelled:
                     logger.warning(
                         "STREAM empty response: exit=%s timed_out=%s stderr=%s",
@@ -158,7 +164,7 @@ async def stream_chat_completion(
             choices=[
                 ChunkChoice(
                     delta=DeltaContent(),
-                    finish_reason="stop",
+                    finish_reason="stop" if succeeded else "error",
                 )
             ],
             session_id=session_id,

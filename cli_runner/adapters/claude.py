@@ -35,7 +35,10 @@ class ClaudeAdapter:
         # would make the whitelist decorative, since the skip already approves
         # everything. Callers wanting a bounded set of tools set allowed_tools;
         # everyone else keeps the previous behaviour.
-        if config.allowed_tools:
+        if config.text_only:
+            cmd.extend(["--safe-mode", "--restricted", "--tools", "", "--disable-slash-commands",
+                        "--strict-mcp-config", "--no-session-persistence", "--no-chrome"])
+        elif config.allowed_tools:
             cmd.extend(["--allowedTools", config.allowed_tools])
         else:
             cmd.append("--dangerously-skip-permissions")

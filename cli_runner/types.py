@@ -80,6 +80,7 @@ class CLIConfig:
     session_name: str | None = None
     model: str | None = None
     extra_args: list[str] = field(default_factory=list)
+    text_only: bool = False
     env: dict[str, str] | None = None
     startup_timeout: float = 90.0
     stale_timeout: float = 300.0

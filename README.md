@@ -7,7 +7,7 @@
 ### 前置要求
 
 - Python 3.10+
-- 已安装对应的 CLI 工具（[Claude CLI](https://docs.anthropic.com/en/docs/claude-code)、[Gemini CLI](https://github.com/google-gemini/gemini-cli) 等）
+- 已安装对应的 CLI 工具（[Claude CLI](https://docs.anthropic.com/en/docs/claude-code)、Codex CLI、[Gemini CLI](https://github.com/google-gemini/gemini-cli) 等）
 
 ### 一键安装（推荐）
 
@@ -207,12 +207,11 @@ runner = CLIRunner(adapter, callback=on_event)
 done = runner.run(CLIConfig(
     prompt="Fix the failing tests",
     cwd="/my/project",
-    model="o4-mini",
     session_id="thread-xyz",   # resume thread-xyz（位置参数）
 ))
 ```
 
-生成的命令：`codex exec -m o4-mini --dangerously-bypass-approvals-and-sandbox --json resume thread-xyz "Fix the failing tests"`
+生成的命令：`codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check --json resume thread-xyz "Fix the failing tests"`
 
 特点：
 - **累积→增量文本转换**：Codex 的 `item.updated` 事件中 `text` 是累积的，适配器内部按 `item_id` 跟踪已输出长度，只 yield 增量部分

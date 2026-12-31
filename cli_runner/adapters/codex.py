@@ -28,7 +28,20 @@ class CodexAdapter:
         if config.model:
             cmd.extend(["-m", config.model])
         cmd.extend(config.extra_args)
-        cmd.extend(["--dangerously-bypass-approvals-and-sandbox", "--json"])
+        if config.text_only:
+            cmd.extend(["--ignore-user-config", "--ignore-rules", "--ephemeral", "--strict-config",
+                        "--sandbox", "read-only", "-c", "project_doc_max_bytes=0",
+                        "-c", 'web_search="disabled"', "-c", "tools.update_plan={enabled=false}",
+                        "-c", "tools.experimental_request_user_input={enabled=false}"])
+            for feature in ("shell_tool", "apps", "plugins", "multi_agent", "multi_agent_v2",
+                            "view_image", "image_generation", "browser_use", "computer_use",
+                            "hooks", "memories", "skill_search", "workspace_dependencies",
+                            "sleep_tool", "goals", "apply_patch_freeform"):
+                cmd.extend(["--disable", feature])
+            cmd.extend(["--enable", "skip_host_skill_discovery"])
+        else:
+            cmd.append("--dangerously-bypass-approvals-and-sandbox")
+        cmd.extend(["--skip-git-repo-check", "--json"])
         if config.session_id:
             cmd.extend(["resume", config.session_id])
         cmd.append(config.prompt)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -77,9 +77,11 @@ class ChatMessage(BaseModel):
 
 
 class ChatCompletionRequest(BaseModel):
-    model: str = "claude-fable-5"
+    model: str = "codex"
     messages: list[ChatMessage]
     stream: bool = False
+    reasoning_effort: Literal["low", "medium", "high", "xhigh", "max", "ultra"] | None = None
+    text_only: bool = False
     temperature: float | None = None
     max_tokens: int | None = None
     top_p: float | None = None
@@ -146,6 +148,8 @@ class ChatCompletionChunk(BaseModel):
 
 class ModelObject(BaseModel):
     id: str
+    display_name: str | None = None
+    supported_reasoning_efforts: list[str] = Field(default_factory=list)
     object: str = "model"
     created: int = 0
     owned_by: str = "anthropic"

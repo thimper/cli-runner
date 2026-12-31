@@ -20,13 +20,14 @@ class TestBuildCommand:
         assert "exec" in cmd
         assert "--json" in cmd
         assert "--dangerously-bypass-approvals-and-sandbox" in cmd
+        assert "--skip-git-repo-check" in cmd
         assert cmd[-1] == "fix the bug"
 
     def test_with_model(self, adapter):
-        config = CLIConfig(prompt="hi", cwd="/tmp", model="o4-mini")
+        config = CLIConfig(prompt="hi", cwd="/tmp", model="current-model")
         cmd = adapter.build_command(config)
         idx = cmd.index("-m")
-        assert cmd[idx + 1] == "o4-mini"
+        assert cmd[idx + 1] == "current-model"
 
     def test_with_session_id(self, adapter):
         config = CLIConfig(prompt="continue", cwd="/tmp", session_id="thread-abc")
